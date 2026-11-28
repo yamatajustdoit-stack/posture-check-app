@@ -205,68 +205,45 @@ function scoreHtml(x){
  return`<div class="scoreCard"><div class="scoreHeadline">${scoreTitle}</div><div class="scoreValue">${x.total}<span style="font-size:20px">%</span></div><div class="scoreMessage">${band.label}</div><div class="scoreBarWrap"><div class="scoreBar" style="width:${Math.max(4,x.total)}%"></div></div></div><p class="small">「今回の整い度」と姿勢タイプは、写真上の身体の位置関係を数値化・分類した参考表示であり、撮影角度、距離、服装、明るさ、立ち方・座り方によって変わります。</p>`;
 }
 function postureDetailedFeatures(lm,type,view){
- const out=[];
+ const candidates=[];
+ const add=(m,text,alignedText)=>candidates.push({m:Math.abs(m),text,alignedText});
  if(view==='前額面'){
   const shoulderDiff=lm[11].y-lm[12].y,hipDiff=lm[23].y-lm[24].y,kneeDiff=lm[25].y-lm[26].y;
   const shoulderX=(lm[11].x+lm[12].x)/2,hipX=(lm[23].x+lm[24].x)/2;
   const headShift=lm[0].x-shoulderX,trunkShift=shoulderX-hipX;
-  const altered=[];
-  if(Math.abs(headShift)>.018)altered.push(`頭が身体の中心より画像上で${headShift>0?'右':'左'}側に位置しています`);
-  if(Math.abs(shoulderDiff)>.018)altered.push(`画像上で${shoulderDiff>0?'左':'右'}肩が低く、肩の高さに左右差があります`);
-  if(Math.abs(hipDiff)>.018)altered.push(`画像上で${hipDiff>0?'左':'右'}の骨盤付近が低く、骨盤の高さに左右差があります`);
-  if(Math.abs(trunkShift)>.024)altered.push(`肩の中心が骨盤の中心より画像上で${trunkShift>0?'右':'左'}側にあり、上半身が横へずれています`);
-  if(Math.abs(kneeDiff)>.025)altered.push(`画像上で${kneeDiff>0?'左':'右'}膝が低く、脚の位置に左右差があります`);
-  const aligned=[];
-  if(Math.abs(headShift)<=.018)aligned.push('頭は肩の中心付近');
-  if(Math.abs(shoulderDiff)<=.018)aligned.push('左右の肩の高さ');
-  if(Math.abs(hipDiff)<=.018)aligned.push('骨盤付近の高さ');
-  if(Math.abs(trunkShift)<=.024)aligned.push('肩と骨盤の中心');
-  if(Math.abs(kneeDiff)<=.025)aligned.push(type==='seated'?'左右の膝の高さ':'左右の脚の位置');
-  if(altered.length)out.push(altered.slice(0,2).join('。')+'。');
-  else out.push('頭・肩・骨盤・脚の位置に、大きな左右のずれは見られませんでした。');
-  if(aligned.length)out.push(aligned.slice(0,3).join('、')+'は、おおむね揃っています。');
+  add(headShift/.018,`頭部が身体の中心より画像上で${headShift>0?'右':'左'}側に位置しています`,'頭部は身体の中心付近にあります');
+  add(shoulderDiff/.018,`画像上で${shoulderDiff>0?'左':'右'}肩が低く、肩の高さに左右差があります`,'肩の高さの左右差は小さい状態です');
+  add(hipDiff/.018,`画像上で${hipDiff>0?'左':'右'}の骨盤付近が低く、骨盤の高さに左右差があります`,'骨盤付近の高さはおおむねそろっています');
+  add(trunkShift/.024,`肩の中心が骨盤の中心より画像上で${trunkShift>0?'右':'左'}側にあり、体幹が横へずれています`,'肩と骨盤の中心はおおむねそろっています');
+  add(kneeDiff/.025,`画像上で${kneeDiff>0?'左':'右'}膝が低く、${type==='seated'?'膝の高さ':'脚の位置'}に左右差があります`,type==='seated'?'膝の高さの左右差は小さい状態です':'左右の脚の位置はおおむねそろっています');
  }else{
   const left=(lm[7].visibility||0)+(lm[11].visibility||0)>(lm[8].visibility||0)+(lm[12].visibility||0);
   const ids=left?[7,11,23,25,27]:[8,12,24,26,28],ear=lm[ids[0]],sh=lm[ids[1]],hip=lm[ids[2]],knee=lm[ids[3]],ankle=lm[ids[4]];
-  const h=Math.max(.2,Math.abs(ankle.y-ear.y));
-  const facing=(lm[0].x-ear.x)>=0?1:-1;
-  const head=(ear.x-sh.x)*facing/h,trunk=(sh.x-hip.x)*facing/h,pelvis=(hip.x-ankle.x)*facing/h,kneePos=(knee.x-ankle.x)*facing/h;
-  const altered=[];
-  if(Math.abs(head)>.04)altered.push(`頭が肩より${head>0?'前':'後ろ'}に位置しています`);
-  if(Math.abs(trunk)>.04)altered.push(`肩が骨盤付近より${trunk>0?'前':'後ろ'}に位置し、上半身の前後位置に特徴があります`);
-  if(Math.abs(pelvis)>.05)altered.push(`骨盤付近が足元より${pelvis>0?'前':'後ろ'}に位置しています`);
-  if(Math.abs(kneePos)>.07)altered.push(`膝が足元より${kneePos>0?'前':'後ろ'}に位置しています`);
-  const aligned=[];
-  if(Math.abs(head)<=.04)aligned.push('頭と肩');
-  if(Math.abs(trunk)<=.04)aligned.push('肩と骨盤付近');
-  if(Math.abs(pelvis)<=.05)aligned.push('骨盤付近と足元');
-  if(Math.abs(kneePos)<=.07)aligned.push('膝と足元');
-  if(altered.length)out.push(altered.slice(0,2).join('。')+'。');
-  else out.push('頭・肩・骨盤・足元の前後位置に、大きなずれは見られませんでした。');
-  if(aligned.length)out.push(aligned.slice(0,3).join('、')+'の前後位置は、おおむね整っています。');
+  const h=Math.max(.2,Math.abs(ankle.y-ear.y)),facing=(lm[0].x-ear.x)>=0?1:-1;
+  const head=(ear.x-sh.x)*facing/h,trunk=(sh.x-hip.x)*facing/h,pelvis=(hip.x-ankle.x)*facing/h,kneePos=(knee.x-hip.x)*facing/h;
+  add(head/.04,`頭部が肩より${head>0?'前方':'後方'}に位置しています`,'頭部と肩の前後位置はおおむねそろっています');
+  add(trunk/.04,`肩が骨盤付近より${trunk>0?'前方':'後方'}に位置し、体幹の前後位置に差があります`,'肩と骨盤付近の前後位置はおおむねそろっています');
+  add(pelvis/.05,`骨盤付近が${type==='seated'?'座面の支持位置':'足元'}より${pelvis>0?'前方':'後方'}に位置しています`,type==='seated'?'骨盤付近は座面の支持位置付近にあります':'骨盤付近と足元の前後位置はおおむねそろっています');
+  add(kneePos/.06,`${type==='seated'?'膝':'膝'}が骨盤付近より${kneePos>0?'前方':'後方'}に位置しています`,type==='seated'?'骨盤付近と膝の前後位置はおおむねそろっています':'膝の前後方向のずれは小さい状態です');
  }
- return out.slice(0,3);
-}
-function seatedDetailedFeatures(lm,view){
- const out=[];
- if(view==='前額面'){
-  const shoulderX=(lm[11].x+lm[12].x)/2,hipX=(lm[23].x+lm[24].x)/2;
-  const headShift=lm[0].x-shoulderX,shoulderDiff=lm[11].y-lm[12].y,trunkShift=shoulderX-hipX,hipDiff=lm[23].y-lm[24].y,kneeDiff=lm[25].y-lm[26].y;
-  out.push(Math.abs(headShift)>.018?`頭は身体の中心より画像上で${headShift>0?'右':'左'}側に位置しています。`:'頭は身体の中心付近に位置しています。');
-  out.push(Math.abs(shoulderDiff)>.018?`画像上で${shoulderDiff>0?'左':'右'}肩が低く、肩の高さに左右差があります。`:'左右の肩の高さは、おおむね揃っています。');
-  out.push(Math.abs(trunkShift)>.024?`上半身の中心が骨盤の中心より画像上で${trunkShift>0?'右':'左'}側に位置しています。`:'上半身と骨盤の中心は、おおむね揃っています。');
-  out.push(Math.abs(hipDiff)>.018?`画像上で${hipDiff>0?'左':'右'}の骨盤付近が低く、骨盤の高さに左右差があります。`:'骨盤付近の高さは、おおむね揃っています。');
-  out.push(Math.abs(kneeDiff)>.025?`画像上で${kneeDiff>0?'左':'右'}膝が低く、左右の膝の位置に差があります。`:'左右の膝の位置は、おおむね揃っています。');
+ candidates.sort((a,b)=>b.m-a.m);
+ const total=postureScore&&Number.isFinite(postureScore.total)?postureScore.total:70;
+ const changed=candidates.filter(x=>x.m>1);
+ let result=[];
+ if(total<55){
+  result=changed.slice(0,3).map(x=>x.text);
+  if(result.length<3)result.push(...candidates.filter(x=>!result.includes(x.text)).slice(0,3-result.length).map(x=>x.text));
+ }else if(total<85){
+  result=changed.slice(0,2).map(x=>x.text);
+  const aligned=candidates.slice().sort((a,b)=>a.m-b.m).find(x=>x.m<=1&&!result.includes(x.text));
+  if(aligned)result.push(aligned.alignedText);
+  if(result.length<3)result.push(...candidates.filter(x=>!result.includes(x.text)).slice(0,3-result.length).map(x=>x.m>1?x.text:x.alignedText));
  }else{
-  const left=(lm[7].visibility||0)+(lm[11].visibility||0)>=(lm[8].visibility||0)+(lm[12].visibility||0),ids=left?[7,11,23,25,27]:[8,12,24,26,28];
-  const ear=lm[ids[0]],sh=lm[ids[1]],hip=lm[ids[2]],knee=lm[ids[3]],ankle=lm[ids[4]],h=Math.max(.2,Math.abs(ankle.y-ear.y)),facing=(lm[0].x-ear.x)>=0?1:-1;
-  const head=(ear.x-sh.x)*facing/h,trunk=(sh.x-hip.x)*facing/h,kneePos=(knee.x-hip.x)*facing/h;
-  out.push(Math.abs(head)>.04?`頭は肩より${head>0?'前':'後ろ'}に位置しています。`:'頭と肩の前後位置は、おおむね揃っています。');
-  out.push(Math.abs(trunk)>.04?`肩は骨盤付近より${trunk>0?'前':'後ろ'}に位置しています。`:'肩と骨盤付近の前後位置は、おおむね揃っています。');
-  out.push(Math.abs(kneePos)>.09?`膝は骨盤付近より${kneePos>0?'前':'後ろ'}に位置しています。`:'骨盤付近と膝の前後位置は、おおむね整っています。');
+  result=candidates.slice().sort((a,b)=>a.m-b.m).slice(0,3).map(x=>x.alignedText);
  }
- return out;
+ return [...new Set(result)].slice(0,3);
 }
+function seatedDetailedFeatures(lm,view){return postureDetailedFeatures(lm,'seated',view)}
 function staticFeatures(lm){
  if(item==='standing'||item==='seated')return postureDetailedFeatures(lm,item,plane);
  return['身体の主要な位置関係を確認できました'];
